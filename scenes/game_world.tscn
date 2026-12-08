@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://drxd08lfblh06"]
+
+[ext_resource type="Script" uid="uid://b0kdfoe5x5gq1" path="res://scenes/game_world.gd" id="1_0biqy"]
+[ext_resource type="PackedScene" uid="uid://chbkkjsm113ba" path="res://entity/mobs/glitch_mob.tscn" id="2_47u71"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_54015"]
+size = Vector2(50, 50)
+
+[node name="GameWorld" type="Node3D" unique_id=120527715]
+script = ExtResource("1_0biqy")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=32612305 groups=["camera"]]
+transform = Transform3D(1, 0, 0, 0, 0.9740191, 0.22646573, 0, -0.22646573, 0.9740191, 0, 2.4735308, 5.3986797)
+
+[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=1044266049]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.40106463, 5.643244, 2.6685064)
+shadow_enabled = true
+omni_range = 50.0
+omni_attenuation = 0.25
+omni_shadow_mode = 0
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=1765242681]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.00594455, 0)
+mesh = SubResource("PlaneMesh_54015")
+
+[node name="GlitchMob" parent="." unique_id=59347979 instance=ExtResource("2_47u71")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 2, 4.5)
+
+[node name="GlitchMob2" parent="." unique_id=39689874 instance=ExtResource("2_47u71")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43379545, 2, 2.5825734)
+
+[node name="GlitchMob3" parent="." unique_id=277591263 instance=ExtResource("2_47u71")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8643883, 2, 0.45336056)
