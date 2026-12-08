@@ -1,2 +1,2 @@
 # project_weakpoint
-FPS Arena shooter
+FPS Robot Training Simulator
