@@ -1,0 +1,113 @@
+[gd_scene format=3 uid="uid://chbkkjsm113ba"]
+
+[ext_resource type="Shader" uid="uid://cvwgy70w5rlds" path="res://entity/mobs/corrupt_core.gdshader" id="1_cuur6"]
+[ext_resource type="Script" uid="uid://cpqp5o3g04fyn" path="res://entity/mobs/glitch_mob.gd" id="1_jv48b"]
+[ext_resource type="Texture2D" uid="uid://bdv1ao0twppk1" path="res://entity/mobs/eyes.png" id="2_cuur6"]
+[ext_resource type="Shader" uid="uid://dj5xtqra4xrj0" path="res://entity/mobs/corrupt_shell.gdshader" id="2_jv48b"]
+[ext_resource type="Texture2D" uid="uid://djyp1p7toy214" path="res://entity/mobs/mouth.png" id="3_qfs2w"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cuur6"]
+render_priority = 0
+shader = ExtResource("1_cuur6")
+shader_parameter/outer_color = Color(0, 0, 0, 0.5)
+shader_parameter/inner_color = Color(0, 0, 0, 0.5)
+shader_parameter/fresnel_power = 1.0
+shader_parameter/edge_brightness = 3.0
+shader_parameter/center_radius = 0.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_jv48b"]
+material = SubResource("ShaderMaterial_cuur6")
+radius = 0.2
+height = 0.4
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_r50jr"]
+render_priority = 0
+shader = ExtResource("2_jv48b")
+shader_parameter/outer_color = Color(0.7, 0.2, 1, 0.5)
+shader_parameter/inner_color = Color(0, 0, 0, 0)
+shader_parameter/fresnel_power = 1.0
+shader_parameter/edge_brightness = 3.0
+shader_parameter/center_radius = 0.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_q4mxb"]
+material = SubResource("ShaderMaterial_r50jr")
+radius = 0.3
+height = 0.6
+
+[sub_resource type="Curve" id="Curve_omfmo"]
+_limits = [-1.0, 1.0, 0.0, 1.0]
+_data = [Vector2(0, -1), 0.0, 2.8, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_kvgus"]
+curve = SubResource("Curve_omfmo")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ia40u"]
+lifetime_randomness = 0.41
+particle_flag_rotate_y = true
+emission_shape = 2
+emission_sphere_radius = 0.5
+angle_min = 1.0728835e-05
+angle_max = 90.000015
+use_rotation_3d = true
+rotation_3d_min = Vector3(0, 0, 0)
+rotation_3d_max = Vector3(0, 90, 0)
+inherit_velocity_ratio = 0.2
+direction = Vector3(0, 0, 0)
+initial_velocity_max = 0.25
+gravity = Vector3(0, 0, 0)
+scale_over_velocity_max = 1.0
+hue_variation_curve = SubResource("CurveTexture_kvgus")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5a8bq"]
+transparency = 1
+albedo_color = Color(0.09803922, 0.09803922, 0.09803922, 0.8509804)
+
+[sub_resource type="QuadMesh" id="QuadMesh_03g1p"]
+material = SubResource("StandardMaterial3D_5a8bq")
+size = Vector2(0.05, 0.05)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1uu5y"]
+transparency = 1
+albedo_color = Color(0.7529412, 0, 0.6039216, 0.5647059)
+
+[sub_resource type="QuadMesh" id="QuadMesh_p1f6q"]
+material = SubResource("StandardMaterial3D_1uu5y")
+size = Vector2(0.1, 0.1)
+
+[node name="GlitchMob" type="Node3D" unique_id=59347979]
+script = ExtResource("1_jv48b")
+
+[node name="Eyes" type="Sprite3D" parent="." unique_id=566485012]
+unique_name_in_owner = true
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 0)
+cast_shadow = 0
+billboard = 1
+double_sided = false
+no_depth_test = true
+texture = ExtResource("2_cuur6")
+
+[node name="Mouth" type="Sprite3D" parent="." unique_id=939897436]
+unique_name_in_owner = true
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, -0.15, 0)
+billboard = 1
+no_depth_test = true
+texture = ExtResource("3_qfs2w")
+
+[node name="Inner" type="MeshInstance3D" parent="." unique_id=461142533]
+unique_name_in_owner = true
+mesh = SubResource("SphereMesh_jv48b")
+
+[node name="Outer" type="MeshInstance3D" parent="." unique_id=863555711]
+unique_name_in_owner = true
+mesh = SubResource("SphereMesh_q4mxb")
+
+[node name="BlackParticle" type="GPUParticles3D" parent="." unique_id=101475171]
+amount = 20
+process_material = SubResource("ParticleProcessMaterial_ia40u")
+draw_pass_1 = SubResource("QuadMesh_03g1p")
+
+[node name="PurpleParticle" type="GPUParticles3D" parent="." unique_id=1525421138]
+amount = 20
+process_material = SubResource("ParticleProcessMaterial_ia40u")
+draw_pass_1 = SubResource("QuadMesh_p1f6q")
