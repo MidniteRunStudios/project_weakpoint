@@ -38,10 +38,6 @@ void fragment() {
 
     ALBEDO = color;
 
-    // More transparent in center, stronger at edges
-float center_alpha = center_mask; // 1.0 in center, 0.0 at edges
-float edge_alpha = outer_color.a * fresnel;
-
-ALPHA = max(edge_alpha, center_alpha);
-EMISSION = outer_color.rgb * fresnel * 0.8;
+    ALPHA = outer_color.a/2.0;
+    EMISSION = outer_color.rgb * fresnel * 0.8;
 }

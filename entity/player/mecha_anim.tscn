@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://dtubax6y1iog2"]
+
+[ext_resource type="PackedScene" uid="uid://cdysarguawxf1" path="res://entity/player/mecha-anim.glb" id="1_xokxv"]
+
+[node name="mecha-anim" unique_id=1940310982 instance=ExtResource("1_xokxv")]
+
+[node name="Skeleton3D" parent="Armature" parent_id_path=PackedInt32Array(72549067) index="2" unique_id=188142135]
+bones/0/position = Vector3(0, -1.3945956, 0.14723049)
+bones/3/rotation = Quaternion(0.66193634, -0.027182478, 0.09239659, 0.7433467)
+bones/4/rotation = Quaternion(0.00029890373, 0.00050232373, -0.049203094, 0.9987887)
+bones/5/rotation = Quaternion(-0.06495788, -0.000103285245, 0.6937289, 0.71730095)
+bones/7/rotation = Quaternion(-0.6722169, 0.025345584, 0.027455075, 0.73941076)
+bones/8/rotation = Quaternion(0.0014684363, -0.00043676601, -0.047966033, 0.9988478)
+bones/9/rotation = Quaternion(-0.00016434197, 0.00011524511, 0.70472544, 0.7094801)
+bones/13/rotation = Quaternion(0.086614646, 0.004145148, 0.009476801, 0.9961882)
+bones/14/rotation = Quaternion(0.24299741, -0.008663236, -0.01029399, 0.9699337)
+bones/15/rotation = Quaternion(0.11642815, -0.17006822, -0.7959235, 0.56923383)
+bones/16/rotation = Quaternion(-0.20261154, -0.08052583, -0.37200633, 0.9022613)
+bones/17/rotation = Quaternion(-0.004379023, 4.2829924e-08, -0.16325668, 0.98657393)
+bones/34/rotation = Quaternion(0.12018947, 0.1694516, 0.7874475, 0.58031625)
+bones/35/rotation = Quaternion(-0.27881467, 0.05090379, 0.41029245, 0.8667937)
+bones/36/rotation = Quaternion(-0.0035947892, -0.024027705, 0.14071947, 0.98975146)
