@@ -20,7 +20,7 @@ func _process(delta: float) -> void:
 func _adjust_inner() -> void:
 	var random_number = randi() % 100 + 1
 
-	if random_number < 4:
+	if random_number < 6:
 		var offset := Vector3(
 			randf_range(-0.15, 0.15),
 			randf_range(-0.15, 0.15),
