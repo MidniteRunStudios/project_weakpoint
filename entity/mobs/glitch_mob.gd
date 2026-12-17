@@ -44,7 +44,7 @@ func _move_towards_camera(delta: float) -> void:
 		look_at(target_camera.global_position, Vector3.UP)
 		var distance_to_camera = global_position.distance_to(target_camera.global_position)
 		#if distance is less than 15, don't move
-		if distance_to_camera < 15:
+		if distance_to_camera > 15:
 			return
 		var move_speed = 0.25 * distance_to_camera * delta
 		global_position += direction * move_speed

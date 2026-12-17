@@ -2,18 +2,21 @@ extends Node3D
 
 const GLITCH_MOB_SCENE := preload("res://entity/mobs/glitch_mob.tscn")
 const MAX_DEPTH := 10
-const LEVEL_HEIGHT := 10.0
+const LEVEL_HEIGHT := 8.0
 const ROOM_MIN_SIZE := 40.0
-const ROOM_THICKNESS := 0.5
+const ROOM_THICKNESS := 2.5
 const ROOM_EDGE_PADDING := 2.5
 const RAMP_WIDTH := 8.0
-const RAMP_THICKNESS := 0.5
+const RAMP_THICKNESS := 0.8
 const RAMP_EDGE_GAP := 0.25
-const CHILD_GRID_GAP := 120.0
-const DEPTH_SPREAD_BONUS := 40.0
-const MAX_MOBS_PER_ROOM := 5
-const MOB_SPAWN_Y := 1.2
-const FALL_RESET_Y := -150.0
+const RAMP_ANGLE_DEG := 35.0
+const RAMP_LENGTH := 150.0
+const MAX_RAMPS_PER_ROOM := 6
+const CHILD_GRID_GAP := 14.0
+const DEPTH_SPREAD_BONUS := 6.0
+const MAX_MOBS_PER_ROOM := 10
+const MOB_SPAWN_Y := 2.2
+const FALL_RESET_Y := -800.0
 const IMAGE_EXTENSIONS := [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"]
 
 var _rng := RandomNumberGenerator.new()
@@ -205,52 +208,20 @@ func _layout_tree(node: Dictionary, center: Vector3) -> void:
 	if children.is_empty():
 		return
 
-	var child_count := children.size()
-	var columns := int(ceil(sqrt(float(child_count))))
-	var rows := int(ceil(float(child_count) / float(columns)))
+	# Max 4 ramps/children per room (one per side). Extra children are ignored for now.
+	var visible_children: Array = []
+	for i in range(mini(children.size(), MAX_RAMPS_PER_ROOM)):
+		visible_children.append(children[i])
+	node["children"] = visible_children
 
-	var max_child_x := 0.0
-	var max_child_z := 0.0
-	for child_variant in children:
-		var child: Dictionary = child_variant
-		var size: Vector2 = child.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
-		max_child_x = maxf(max_child_x, size.x)
-		max_child_z = maxf(max_child_z, size.y)
+	for i in range(visible_children.size()):
+		var child_node: Dictionary = visible_children[i]
+		var side_index := i % MAX_RAMPS_PER_ROOM
+		var child_center := _child_room_center_for_side(node, child_node, side_index)
+		_layout_tree(child_node, child_center)
+		visible_children[i] = child_node
 
-	# Wider/lower grid spacing per level, but keep positions quantized (chip-like).
-	var depth_factor := float(node.get("depth", 0) + 1)
-	var depth_spread := depth_factor * DEPTH_SPREAD_BONUS + depth_factor * depth_factor * 12.0
-	var cell_x := _snap_value(max_child_x + CHILD_GRID_GAP + depth_spread, 2.0)
-	var cell_z := _snap_value(max_child_z + CHILD_GRID_GAP + depth_spread, 2.0)
-	var total_width := float(columns - 1) * cell_x
-	var total_depth := float(rows - 1) * cell_z
-	var start_x := -total_width * 0.5
-	var start_z := -total_depth * 0.5
-
-	var parent_size: Vector2 = node.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
-	var cluster_center := snapped_center
-	var outward := Vector3(snapped_center.x, 0.0, snapped_center.z)
-	if outward.length() < 0.001:
-		outward = Vector3(1, 0, 1)
-	outward = outward.normalized()
-	var parent_extent := _room_edge_offset(parent_size, outward)
-	var cluster_extent := maxf(total_width, total_depth) * 0.5
-	var push := parent_extent + cluster_extent + (CHILD_GRID_GAP * 2.0) + depth_spread * 2.0
-	cluster_center = snapped_center + outward * push
-
-	for i in range(child_count):
-		var row := int(floor(float(i) / float(columns)))
-		var col := i % columns
-		var offset := Vector3(
-			start_x + float(col) * cell_x,
-			-LEVEL_HEIGHT,
-			start_z + float(row) * cell_z
-		)
-		var child_node: Dictionary = children[i]
-		_layout_tree(child_node, cluster_center + offset)
-		children[i] = child_node
-
-	node["children"] = children
+	node["children"] = visible_children
 
 
 func _create_room_recursive(node: Dictionary, parent_node: Node3D) -> void:
@@ -258,13 +229,13 @@ func _create_room_recursive(node: Dictionary, parent_node: Node3D) -> void:
 	parent_node.add_child(room)
 	_spawn_image_mobs_for_room(node, room)
 	if int(node.get("depth", -1)) == 0:
-		_create_spawn_point(node, room)
+		_create_spawn_point(room)
 
 	var children: Array = node.get("children", [])
-	for child_variant in children:
-		var child: Dictionary = child_variant
+	for i in range(children.size()):
+		var child: Dictionary = children[i]
 		_create_room_recursive(child, parent_node)
-		_create_ramp_between_rooms(node, child, parent_node)
+		_create_ramp_between_rooms(node, child, parent_node, i)
 
 
 func _create_room(node: Dictionary) -> StaticBody3D:
@@ -293,8 +264,8 @@ func _create_room(node: Dictionary) -> StaticBody3D:
 	room.add_child(mesh_instance)
 
 	# Add a raised border so rooms feel more like chip tiles/pads.
-	var border_height := 0.25
-	var border_thickness := 0.35
+	var border_height := 0.8
+	var border_thickness := 0.6
 	var border_y := ROOM_THICKNESS * 0.5 + border_height * 0.5
 	var borders := [
 		{"size": Vector3(room_size.x + border_thickness, border_height, border_thickness), "pos": Vector3(0, border_y, room_size.y * 0.5)},
@@ -327,53 +298,31 @@ func _create_room(node: Dictionary) -> StaticBody3D:
 	var label := Label3D.new()
 	label.name = "DirectoryLabel"
 	label.text = String(node.get("path", ""))
-	label.position = Vector3(0, 2.2, 0)
+	label.position = Vector3(0, 3.5, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 20
-	label.modulate = Color(0.9, 1.0, 0.9, 0.9)
+	label.font_size = 48
+	label.modulate = Color(0.9, 1.0, 0.9, 0.95)
 	label.outline_modulate = Color(0, 0, 0, 1)
+	label.outline_size = 8
 	label.no_depth_test = false
 	room.add_child(label)
 
 	return room
 
 
-func _create_ramp_between_rooms(parent_node_data: Dictionary, child_node_data: Dictionary, parent_node: Node3D) -> void:
+func _create_ramp_between_rooms(parent_node_data: Dictionary, child_node_data: Dictionary, parent_node: Node3D, side_index: int) -> void:
 	var parent_pos: Vector3 = parent_node_data.get("position", Vector3.ZERO)
-	var child_pos: Vector3 = child_node_data.get("position", Vector3.ZERO)
 	var parent_size: Vector2 = parent_node_data.get("room_size", Vector2.ONE * ROOM_MIN_SIZE)
-	var child_size: Vector2 = child_node_data.get("room_size", Vector2.ONE * ROOM_MIN_SIZE)
+	var dir := _side_direction(side_index)
 
-	var flat := Vector3(child_pos.x - parent_pos.x, 0.0, child_pos.z - parent_pos.z)
-	if flat.length() < 0.001:
-		flat = Vector3.FORWARD
-
-	# Use axis-aligned "traces" from the parent room, then an angled branch down to the child.
-	# This gives a chip/trace + branch feel instead of a single straight ramp.
-	var start := _room_edge_anchor(parent_pos, parent_size, flat, RAMP_EDGE_GAP)
+	var start := _side_edge_anchor(parent_pos, parent_size, side_index, RAMP_EDGE_GAP)
 	start.y = parent_pos.y + ROOM_THICKNESS * 0.5
-	var end := _room_edge_anchor(child_pos, child_size, -flat, RAMP_EDGE_GAP)
-	end.y = child_pos.y + ROOM_THICKNESS * 0.5
 
-	var horizontal := Vector3(end.x - start.x, 0.0, end.z - start.z)
-	var abs_x := absf(horizontal.x)
-	var abs_z := absf(horizontal.z)
-	var prefer_x_first: bool = abs_x >= abs_z
-	if abs_x > 0.001 and abs_z > 0.001:
-		# Alternate tie-breaking a bit by depth/name hash to avoid all branches looking identical.
-		var name_hash := String(parent_node_data.get("path", "")).hash() + String(child_node_data.get("path", "")).hash()
-		if absf(abs_x - abs_z) < 1.0:
-			prefer_x_first = (name_hash % 2) == 0
-	else:
-		prefer_x_first = abs_x >= abs_z
-
-	var elbow := Vector3(end.x, start.y, start.z) if prefer_x_first else Vector3(start.x, start.y, end.z)
-	# If the elbow would be basically the same as start/end (straight axis case), add a small dogleg.
-	if Vector3(elbow.x - start.x, 0, elbow.z - start.z).length() < 0.5 or Vector3(end.x - elbow.x, 0, end.z - elbow.z).length() < 0.5:
-		if prefer_x_first:
-			elbow = Vector3(start.x + signf(horizontal.x) * maxf(abs_x * 0.5, 2.0), start.y, start.z)
-		else:
-			elbow = Vector3(start.x, start.y, start.z + signf(horizontal.z) * maxf(abs_z * 0.5, 2.0))
+	var angle_rad := deg_to_rad(RAMP_ANGLE_DEG)
+	var horizontal_run := RAMP_LENGTH * cos(angle_rad)
+	var drop := RAMP_LENGTH * sin(angle_rad)
+	var end := start + dir * horizontal_run
+	end.y = start.y - drop
 
 	var ramp_root := Node3D.new()
 	ramp_root.name = "Ramp_%s_to_%s" % [
@@ -382,10 +331,8 @@ func _create_ramp_between_rooms(parent_node_data: Dictionary, child_node_data: D
 	]
 	parent_node.add_child(ramp_root)
 
-	# Flat trace segments on the parent level.
-	_create_ramp_segment(ramp_root, start, elbow, RAMP_WIDTH)
-	# Angled descending branch to the child room.
-	_create_ramp_segment(ramp_root, elbow, end, RAMP_WIDTH)
+	# Single descending ramp per side (perpendicular to room).
+	_create_ramp_segment(ramp_root, start, end, RAMP_WIDTH)
 
 
 func _room_edge_offset(room_size: Vector2, direction: Vector3) -> float:
@@ -405,22 +352,46 @@ func _room_edge_offset(room_size: Vector2, direction: Vector3) -> float:
 	return minf(tx, tz)
 
 
-func _room_edge_anchor(room_center: Vector3, room_size: Vector2, direction: Vector3, gap: float) -> Vector3:
-	# Snap exit/entry points to an axis-aligned side so connectors look like chip traces.
-	var dir := Vector3(direction.x, 0.0, direction.z)
-	if dir.length() < 0.001:
-		dir = Vector3.FORWARD
+func _side_direction(side_index: int) -> Vector3:
+	# 4 sides only: +Z, +X, -Z, -X
+	match side_index % MAX_RAMPS_PER_ROOM:
+		0:
+			return Vector3(0, 0, 1) # North/South side depending on convention
+		1:
+			return Vector3(1, 0, 0)
+		2:
+			return Vector3(0, 0, -1)
+		_:
+			return Vector3(-1, 0, 0)
+
+
+func _side_edge_anchor(room_center: Vector3, room_size: Vector2, side_index: int, gap: float) -> Vector3:
+	var dir := _side_direction(side_index)
 	var half_x := room_size.x * 0.5
 	var half_z := room_size.y * 0.5
-	if absf(dir.x) >= absf(dir.z):
-		var sx := signf(dir.x)
-		if sx == 0.0:
-			sx = 1.0
-		return room_center + Vector3(sx * (half_x + gap), 0.0, 0.0)
-	var sz := signf(dir.z)
-	if sz == 0.0:
-		sz = 1.0
-	return room_center + Vector3(0.0, 0.0, sz * (half_z + gap))
+	var local := Vector3(dir.x * half_x, 0.0, dir.z * half_z)
+	return room_center + local + dir * gap
+
+
+func _child_room_center_for_side(parent_node: Dictionary, child_node: Dictionary, side_index: int) -> Vector3:
+	var parent_pos: Vector3 = parent_node.get("position", Vector3.ZERO)
+	var parent_size: Vector2 = parent_node.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
+	var child_size: Vector2 = child_node.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
+	var dir := _side_direction(side_index)
+
+	var start := _side_edge_anchor(parent_pos, parent_size, side_index, RAMP_EDGE_GAP)
+	start.y = parent_pos.y + ROOM_THICKNESS * 0.5
+	var angle_rad := deg_to_rad(RAMP_ANGLE_DEG)
+	var horizontal_run := RAMP_LENGTH * cos(angle_rad)
+	var drop := RAMP_LENGTH * sin(angle_rad)
+	var end := start + dir * horizontal_run
+	end.y = start.y - drop
+
+	# Place child so its near edge top surface meets ramp end.
+	var child_half := (child_size.x * 0.5) if absf(dir.x) > 0.0 else (child_size.y * 0.5)
+	var child_center := end + dir * child_half
+	child_center.y = end.y - (ROOM_THICKNESS * 0.5)
+	return _snap_to_grid(child_center, 2.0)
 
 
 func _create_ramp_segment(parent_node: Node3D, start: Vector3, end: Vector3, width: float) -> void:
@@ -428,6 +399,7 @@ func _create_ramp_segment(parent_node: Node3D, start: Vector3, end: Vector3, wid
 	if segment.length() < 0.001:
 		return
 
+	# start/end represent the top-surface line of the ramp.
 	var midpoint := start + segment * 0.5
 	var z_axis := segment.normalized()
 	var x_axis := Vector3.UP.cross(z_axis)
@@ -438,7 +410,8 @@ func _create_ramp_segment(parent_node: Node3D, start: Vector3, end: Vector3, wid
 
 	var ramp := StaticBody3D.new()
 	ramp.name = "RampSegment"
-	ramp.position = midpoint
+	# Offset down by half thickness so the top face sits on the start-end line.
+	ramp.position = midpoint - y_axis * (RAMP_THICKNESS * 0.5)
 	ramp.basis = Basis(x_axis, y_axis, z_axis).orthonormalized()
 	parent_node.add_child(ramp)
 
@@ -465,6 +438,66 @@ func _snap_value(value: float, step: float) -> float:
 
 func _snap_to_grid(pos: Vector3, step: float) -> Vector3:
 	return Vector3(_snap_value(pos.x, step), pos.y, _snap_value(pos.z, step))
+
+
+func _pyramid_slots(count: int, ring_x: float, ring_z: float) -> Array[Vector2]:
+	# Distribute child rooms around the parent in a rectangular ring (pyramid-like),
+	# with corners and side midpoints first for clearer "branches".
+	var slots: Array[Vector2] = []
+	if count <= 0:
+		return slots
+
+	var base: Array[Vector2] = [
+		Vector2(-ring_x, -ring_z), # NW
+		Vector2(ring_x, -ring_z),  # NE
+		Vector2(ring_x, ring_z),   # SE
+		Vector2(-ring_x, ring_z),  # SW
+		Vector2(0.0, -ring_z),     # N
+		Vector2(ring_x, 0.0),      # E
+		Vector2(0.0, ring_z),      # S
+		Vector2(-ring_x, 0.0),     # W
+	]
+
+	for i in range(mini(count, base.size())):
+		slots.append(base[i])
+
+	# If there are more children, add extra points along each side.
+	var extra_needed := count - slots.size()
+	if extra_needed <= 0:
+		return slots
+
+	var side_count := 4
+	var tier := 1
+	while slots.size() < count:
+		var points_per_side := tier # 1,2,3... extra points between corners
+		for side in range(side_count):
+			if slots.size() >= count:
+				break
+			for p in range(points_per_side):
+				if slots.size() >= count:
+					break
+				var t := float(p + 1) / float(points_per_side + 1)
+				var point := _ring_side_point(side, t, ring_x + float(tier - 1) * 10.0, ring_z + float(tier - 1) * 10.0)
+				slots.append(point)
+		tier += 1
+		# Safety cap
+		if tier > 20:
+			break
+
+	return slots
+
+
+func _ring_side_point(side: int, t: float, ring_x: float, ring_z: float) -> Vector2:
+	# side order: N edge left->right, E edge top->bottom, S edge right->left, W edge bottom->top
+	match side:
+		0:
+			return Vector2(lerpf(-ring_x, ring_x, t), -ring_z)
+		1:
+			return Vector2(ring_x, lerpf(-ring_z, ring_z, t))
+		2:
+			return Vector2(lerpf(ring_x, -ring_x, t), ring_z)
+		_:
+			return Vector2(-ring_x, lerpf(ring_z, -ring_z, t))
 
 
 func _spawn_image_mobs_for_room(node: Dictionary, room_node: Node3D) -> void:
@@ -514,7 +547,7 @@ func _position_player_at_root(root_node_data: Dictionary) -> void:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
 
 
-func _create_spawn_point(root_node_data: Dictionary, room_node: Node3D) -> void:
+func _create_spawn_point(room_node: Node3D) -> void:
 	var spawn_point := Marker3D.new()
 	spawn_point.name = "SpawnPoint"
 	spawn_point.position = Vector3(0, 3.0, 4.0)

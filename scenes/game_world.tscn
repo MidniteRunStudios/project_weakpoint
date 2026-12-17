@@ -9,7 +9,7 @@ script = ExtResource("1_0biqy")
 [node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=1044266049]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.40106463, 30.488825, 2.6685064)
 shadow_enabled = true
-omni_range = 120.0
+omni_range = 500.0
 omni_attenuation = 0.25
 omni_shadow_mode = 0
 
