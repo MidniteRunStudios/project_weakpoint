@@ -10,35 +10,35 @@ uniform float center_radius = 0.6
 ;
 
 void fragment() {
-    // View angle
-    float fresnel = pow(
-        1.0 - max(dot(NORMAL, VIEW), 0.0),
-        fresnel_power
-    );
+	// View angle
+	float fresnel = pow(
+		1.0 - max(dot(NORMAL, VIEW), 0.0),
+		fresnel_power
+	);
 
-    // Object-space center mask
-    vec3 local_pos = VERTEX;
-    float dist = length(local_pos);
+	// Object-space center mask
+	vec3 local_pos = VERTEX;
+	float dist = length(local_pos);
 
-    float center_mask = 1.0 - smoothstep(
-        center_radius,
-        center_radius + 0.3,
-        dist
-    );
+	float center_mask = 1.0 - smoothstep(
+		center_radius,
+		center_radius + 0.3,
+		dist
+	);
 
-    // Blend black center into purple edges
-    vec3 color = mix(
-        outer_color.rgb,
-        inner_color.rgb,
-        center_mask
-    );
+	// Blend black center into purple edges
+	vec3 color = mix(
+		outer_color.rgb,
+		inner_color.rgb,
+		center_mask
+	);
 
-    // Bright purple rim
-    color += outer_color.rgb * fresnel * edge_brightness;
+	// Bright purple rim
+	color += outer_color.rgb * fresnel * edge_brightness;
 
-    ALBEDO = color;
+	ALBEDO = color;
 
-    // More transparent in center, stronger at edges
+	// More transparent in center, stronger at edges
 float center_alpha = center_mask; // 1.0 in center, 0.0 at edges
 float edge_alpha = outer_color.a * fresnel;
 

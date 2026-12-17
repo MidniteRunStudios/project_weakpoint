@@ -1,14 +1,7 @@
 [gd_scene format=3 uid="uid://drxd08lfblh06"]
 
 [ext_resource type="Script" uid="uid://b0kdfoe5x5gq1" path="res://scenes/game_world.gd" id="1_0biqy"]
-[ext_resource type="PackedScene" uid="uid://chbkkjsm113ba" path="res://entity/mobs/glitch_mob.tscn" id="2_47u71"]
 [ext_resource type="PackedScene" uid="uid://deeidqroae3v" path="res://entity/player/player.tscn" id="3_ywgp6"]
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_54015"]
-size = Vector3(50, 0.5, 50)
-
-[sub_resource type="BoxMesh" id="BoxMesh_54015"]
-size = Vector3(50, 0.5, 50)
 
 [node name="GameWorld" type="Node3D" unique_id=120527715]
 script = ExtResource("1_0biqy")
@@ -16,21 +9,9 @@ script = ExtResource("1_0biqy")
 [node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=1044266049]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.40106463, 30.488825, 2.6685064)
 shadow_enabled = true
-omni_range = 50.0
+omni_range = 120.0
 omni_attenuation = 0.25
 omni_shadow_mode = 0
 
-[node name="GlitchMob" parent="." unique_id=59347979 instance=ExtResource("2_47u71")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 3.93736, -20.703896)
-
 [node name="Player" parent="." unique_id=1267783365 instance=ExtResource("3_ywgp6")]
-transform = Transform3D(-0.99978817, 0, 0.020581374, 0, 1, 0, -0.020581374, 0, -0.99978817, 2.1928172, 3.4446716, -4.558737)
-
-[node name="Area3D" type="StaticBody3D" parent="." unique_id=1889101173]
-collision_mask = 2
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=874670084]
-shape = SubResource("BoxShape3D_54015")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Area3D" unique_id=1746175732]
-mesh = SubResource("BoxMesh_54015")
+transform = Transform3D(-0.99978817, 0, 0.020581374, 0, 1, 0, -0.020581374, 0, -0.99978817, 0, 3.5, 4)

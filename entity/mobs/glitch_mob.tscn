@@ -87,30 +87,30 @@ unique_name_in_owner = true
 mesh = SubResource("SphereMesh_q4mxb")
 
 [node name="BlackParticle" type="GPUParticles3D" parent="." unique_id=101475171]
+visible = false
 amount = 40
 process_material = SubResource("ParticleProcessMaterial_ia40u")
 draw_pass_1 = SubResource("QuadMesh_03g1p")
 
 [node name="PurpleParticle" type="GPUParticles3D" parent="." unique_id=1525421138]
+visible = false
 amount = 40
 process_material = SubResource("ParticleProcessMaterial_ia40u")
 draw_pass_1 = SubResource("QuadMesh_p1f6q")
 
 [node name="Eyes" type="Sprite3D" parent="." unique_id=566485012]
 unique_name_in_owner = true
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 0)
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0.054963663, -0.31878924)
 cast_shadow = 0
 billboard = 1
 double_sided = false
-no_depth_test = true
 render_priority = 1
 texture = ExtResource("2_cuur6")
 
 [node name="Mouth" type="Sprite3D" parent="." unique_id=939897436]
 unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 0, -0.117729425, 0)
+transform = Transform3D(1, 0, 0, 0, 1.25, 0, 0, 0, 1, 0, -0.06276576, -0.31878924)
 billboard = 1
 double_sided = false
-no_depth_test = true
 render_priority = 1
 texture = ExtResource("3_qfs2w")
