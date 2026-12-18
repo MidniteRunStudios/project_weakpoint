@@ -1,17 +1,21 @@
 extends Node3D
 
 const GLITCH_MOB_SCENE := preload("res://entity/mobs/glitch_mob.tscn")
-const MAX_DEPTH := 10
+const MAX_DEPTH := 20
 const LEVEL_HEIGHT := 8.0
 const ROOM_MIN_SIZE := 40.0
 const ROOM_THICKNESS := 2.5
 const ROOM_EDGE_PADDING := 2.5
 const RAMP_WIDTH := 8.0
 const RAMP_THICKNESS := 0.8
-const RAMP_EDGE_GAP := 0.25
+const RAMP_EDGE_GAP := -1.5
+const RAMP_END_OVERLAP := 2.0
+const RAMP_BOTTOM_CLEARANCE := 6.0
+const RAMP_BOTTOM_LATERAL_FRACTION := 0.6
 const RAMP_ANGLE_DEG := 35.0
-const RAMP_LENGTH := 150.0
-const MAX_RAMPS_PER_ROOM := 6
+const RAMP_LENGTH_MIN := 75.0
+const RAMP_LENGTH_MAX := 150.0
+const MAX_RAMPS_PER_ROOM := 4
 const CHILD_GRID_GAP := 14.0
 const DEPTH_SPREAD_BONUS := 6.0
 const MAX_MOBS_PER_ROOM := 10
@@ -200,25 +204,36 @@ func _calculate_room_size(file_count: int, child_count: int) -> Vector2:
 	return Vector2(side, side)
 
 
-func _layout_tree(node: Dictionary, center: Vector3) -> void:
-	# Snap room centers to a grid so the layout reads more like a chip/die layout.
-	var snapped_center := _snap_to_grid(center, 2.0)
-	node["position"] = snapped_center
+func _layout_tree(node: Dictionary, center: Vector3, incoming_side: int = -1) -> void:
+	# Keep root on-grid, but do not snap child rooms after ramp placement math.
+	# Snapping child centers breaks ramp/room alignment and can create gaps.
+	node["position"] = center
 	var children: Array = node.get("children", [])
 	if children.is_empty():
 		return
 
-	# Max 4 ramps/children per room (one per side). Extra children are ignored for now.
+	# Pick side slots, skipping the side where this room connects to its parent.
+	var available_sides: Array[int] = []
+	for side in range(MAX_RAMPS_PER_ROOM):
+		if side == incoming_side:
+			continue
+		available_sides.append(side)
+
 	var visible_children: Array = []
-	for i in range(mini(children.size(), MAX_RAMPS_PER_ROOM)):
+	for i in range(mini(children.size(), available_sides.size())):
 		visible_children.append(children[i])
 	node["children"] = visible_children
 
 	for i in range(visible_children.size()):
 		var child_node: Dictionary = visible_children[i]
-		var side_index := i % MAX_RAMPS_PER_ROOM
-		var child_center := _child_room_center_for_side(node, child_node, side_index)
-		_layout_tree(child_node, child_center)
+		var side_index: int = available_sides[i]
+		var ramp_length := _rng.randf_range(RAMP_LENGTH_MIN, RAMP_LENGTH_MAX)
+		child_node["ramp_length"] = ramp_length
+		child_node["side_index"] = side_index
+		var child_center := _child_room_center_for_side(node, child_node, side_index, ramp_length)
+		# Child's incoming side is opposite of the side we used to place it.
+		var child_incoming_side := (side_index + 2) % MAX_RAMPS_PER_ROOM
+		_layout_tree(child_node, child_center, child_incoming_side)
 		visible_children[i] = child_node
 
 	node["children"] = visible_children
@@ -235,7 +250,8 @@ func _create_room_recursive(node: Dictionary, parent_node: Node3D) -> void:
 	for i in range(children.size()):
 		var child: Dictionary = children[i]
 		_create_room_recursive(child, parent_node)
-		_create_ramp_between_rooms(node, child, parent_node, i)
+		var side_index := int(child.get("side_index", i % MAX_RAMPS_PER_ROOM))
+		_create_ramp_between_rooms(node, child, parent_node, side_index)
 
 
 func _create_room(node: Dictionary) -> StaticBody3D:
@@ -264,6 +280,7 @@ func _create_room(node: Dictionary) -> StaticBody3D:
 	room.add_child(mesh_instance)
 
 	# Add a raised border so rooms feel more like chip tiles/pads.
+	# Visual only (no collision) so ramps/edges aren't blocked.
 	var border_height := 0.8
 	var border_thickness := 0.6
 	var border_y := ROOM_THICKNESS * 0.5 + border_height * 0.5
@@ -275,25 +292,13 @@ func _create_room(node: Dictionary) -> StaticBody3D:
 	]
 	for i in range(borders.size()):
 		var b: Dictionary = borders[i]
-		var border := StaticBody3D.new()
-		border.name = "Border_%d" % i
-		border.position = b["pos"]
-
-		var bcol := CollisionShape3D.new()
-		bcol.name = "CollisionShape3D"
-		var bshape := BoxShape3D.new()
-		bshape.size = b["size"]
-		bcol.shape = bshape
-		border.add_child(bcol)
-
 		var bmesh := MeshInstance3D.new()
-		bmesh.name = "MeshInstance3D"
+		bmesh.name = "Border_%d" % i
+		bmesh.position = b["pos"]
 		var bmesh_res := BoxMesh.new()
 		bmesh_res.size = b["size"]
 		bmesh.mesh = bmesh_res
-		border.add_child(bmesh)
-
-		room.add_child(border)
+		room.add_child(bmesh)
 
 	var label := Label3D.new()
 	label.name = "DirectoryLabel"
@@ -314,15 +319,10 @@ func _create_ramp_between_rooms(parent_node_data: Dictionary, child_node_data: D
 	var parent_pos: Vector3 = parent_node_data.get("position", Vector3.ZERO)
 	var parent_size: Vector2 = parent_node_data.get("room_size", Vector2.ONE * ROOM_MIN_SIZE)
 	var dir := _side_direction(side_index)
-
-	var start := _side_edge_anchor(parent_pos, parent_size, side_index, RAMP_EDGE_GAP)
-	start.y = parent_pos.y + ROOM_THICKNESS * 0.5
-
-	var angle_rad := deg_to_rad(RAMP_ANGLE_DEG)
-	var horizontal_run := RAMP_LENGTH * cos(angle_rad)
-	var drop := RAMP_LENGTH * sin(angle_rad)
-	var end := start + dir * horizontal_run
-	end.y = start.y - drop
+	var ramp_length := float(child_node_data.get("ramp_length", _rng.randf_range(RAMP_LENGTH_MIN, RAMP_LENGTH_MAX)))
+	var points := _ramp_points(parent_pos, parent_size, side_index, ramp_length)
+	var start: Vector3 = points["start"]
+	var end: Vector3 = points["end"]
 
 	var ramp_root := Node3D.new()
 	ramp_root.name = "Ramp_%s_to_%s" % [
@@ -373,25 +373,43 @@ func _side_edge_anchor(room_center: Vector3, room_size: Vector2, side_index: int
 	return room_center + local + dir * gap
 
 
-func _child_room_center_for_side(parent_node: Dictionary, child_node: Dictionary, side_index: int) -> Vector3:
+func _child_room_center_for_side(parent_node: Dictionary, child_node: Dictionary, side_index: int, ramp_length: float) -> Vector3:
 	var parent_pos: Vector3 = parent_node.get("position", Vector3.ZERO)
 	var parent_size: Vector2 = parent_node.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
 	var child_size: Vector2 = child_node.get("room_size", Vector2(ROOM_MIN_SIZE, ROOM_MIN_SIZE))
 	var dir := _side_direction(side_index)
 
-	var start := _side_edge_anchor(parent_pos, parent_size, side_index, RAMP_EDGE_GAP)
-	start.y = parent_pos.y + ROOM_THICKNESS * 0.5
-	var angle_rad := deg_to_rad(RAMP_ANGLE_DEG)
-	var horizontal_run := RAMP_LENGTH * cos(angle_rad)
-	var drop := RAMP_LENGTH * sin(angle_rad)
-	var end := start + dir * horizontal_run
-	end.y = start.y - drop
+	var points := _ramp_points(parent_pos, parent_size, side_index, ramp_length)
+	var end: Vector3 = points["end"]
 
 	# Place child so its near edge top surface meets ramp end.
 	var child_half := (child_size.x * 0.5) if absf(dir.x) > 0.0 else (child_size.y * 0.5)
-	var child_center := end + dir * child_half
+	var child_center := end + dir * (child_half - RAMP_END_OVERLAP)
 	child_center.y = end.y - (ROOM_THICKNESS * 0.5)
-	return _snap_to_grid(child_center, 2.0)
+	return child_center
+
+
+func _ramp_lateral_offset(dir: Vector3) -> Vector3:
+	# Perpendicular to the ramp's horizontal direction (clockwise when viewed from above).
+	# Applied to both ends so the ramp stays straight/perpendicular, just off-center.
+	var lateral := Vector3(-dir.z, 0.0, dir.x)
+	return lateral * (RAMP_WIDTH * RAMP_BOTTOM_LATERAL_FRACTION)
+
+
+func _ramp_points(parent_pos: Vector3, parent_size: Vector2, side_index: int, ramp_length: float) -> Dictionary:
+	var dir := _side_direction(side_index)
+	var start := _side_edge_anchor(parent_pos, parent_size, side_index, RAMP_EDGE_GAP)
+	start.y = parent_pos.y + ROOM_THICKNESS * 0.5
+	# Offset the whole ramp sideways so it doesn't occupy the same lane as
+	# ramps attached to lower rooms on the same side.
+	start += _ramp_lateral_offset(dir)
+
+	var angle_rad := deg_to_rad(RAMP_ANGLE_DEG)
+	var horizontal_run := ramp_length * cos(angle_rad)
+	var drop := ramp_length * sin(angle_rad)
+	var end := start + dir * (horizontal_run + RAMP_BOTTOM_CLEARANCE)
+	end.y = start.y - drop
+	return {"start": start, "end": end}
 
 
 func _create_ramp_segment(parent_node: Node3D, start: Vector3, end: Vector3, width: float) -> void:
